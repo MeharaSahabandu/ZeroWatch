@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Numbers Agent</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f0f2f5;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+      padding: 40px 16px;
+    }
+
+    .card {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+      padding: 32px;
+      width: 100%;
+      max-width: 460px;
+    }
+
+    h1 {
+      font-size: 22px;
+      font-weight: 700;
+      color: #1a1a2e;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #888;
+      margin-bottom: 28px;
+    }
+
+    .numbers-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .number-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .number-label {
+      font-size: 13px;
+      color: #666;
+      width: 60px;
+      flex-shrink: 0;
+    }
+
+    .number-input {
+      flex: 1;
+      border: 1.5px solid #e0e0e0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 18px;
+      font-weight: 600;
+      color: #1a1a2e;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+
+    .number-input:focus {
+      border-color: #6c63ff;
+    }
+
+    .number-input.zero {
+      border-color: #ff4d4f;
+      background: #fff2f0;
+      color: #ff4d4f;
+    }
+
+    .remove-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #ccc;
+      font-size: 18px;
+      line-height: 1;
+      padding: 4px;
+      transition: color 0.2s;
+    }
+
+    .remove-btn:hover { color: #ff4d4f; }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    button:active { transform: scale(0.97); }
+
+    .btn-save {
+      background: #6c63ff;
+      color: white;
+      flex: 1;
+    }
+
+    .btn-save:hover { opacity: 0.88; }
+
+    .btn-add {
+      background: #f0f0f0;
+      color: #444;
+    }
+
+    .btn-add:hover { background: #e4e4e4; }
+
+    .status {
+      margin-top: 16px;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      display: none;
+    }
+
+    .status.success { background: #f6ffed; color: #52c41a; display: block; }
+    .status.error   { background: #fff2f0; color: #ff4d4f; display: block; }
+    .status.info    { background: #e8f4fd; color: #1890ff; display: block; }
+
+    .agent-note {
+      margin-top: 20px;
+      font-size: 12px;
+      color: #aaa;
+      text-align: center;
+    }
+
+    .agent-note span {
+      display: inline-block;
+      width: 8px; height: 8px;
+      background: #52c41a;
+      border-radius: 50%;
+      margin-right: 5px;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Numbers Monitor</h1>
+    <p class="subtitle">Edit numbers and save. The AI agent checks every minute — if it sees a 0, it changes it to 1.</p>
+
+    <div class="numbers-list" id="numbersList"></div>
+
+    <div class="actions">
+      <button class="btn-add" onclick="addNumber()">+ Add Number</button>
+      <button class="btn-save" onclick="saveNumbers()">Save Changes</button>
+    </div>
+
+    <div class="status" id="status"></div>
+
+    <p class="agent-note">
+      <span></span> AI Agent is running — checking every 1 minute
+    </p>
+  </div>
+
+  <script>
+    let numbers = [];
+
+    // Load numbers from backend on page load
+    async function loadNumbers() {
+      showStatus("Loading...", "info");
+      try {
+        const res = await fetch("/api/numbers");
+        const data = await res.json();
+        numbers = data.values;
+        renderList();
+        showStatus("Loaded successfully.", "success");
+        setTimeout(() => hideStatus(), 2000);
+      } catch (err) {
+        showStatus("Failed to load numbers.", "error");
+      }
+    }
+
+    // Render the list of input fields
+    function renderList() {
+      const container = document.getElementById("numbersList");
+      container.innerHTML = "";
+      numbers.forEach((val, i) => {
+        const row = document.createElement("div");
+        row.className = "number-row";
+        row.innerHTML = `
+          <span class="number-label">Item ${i + 1}</span>
+          <input
+            class="number-input ${val === 0 ? "zero" : ""}"
+            type="number"
+            value="${val}"
+            id="num-${i}"
+            oninput="onInputChange(${i}, this)"
+          />
+          <button class="remove-btn" onclick="removeNumber(${i})" title="Remove">✕</button>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function onInputChange(index, input) {
+      const val = Number(input.value);
+      numbers[index] = val;
+      input.className = "number-input" + (val === 0 ? " zero" : "");
+    }
+
+    function addNumber() {
+      numbers.push(0);
+      renderList();
+    }
+
+    function removeNumber(index) {
+      numbers.splice(index, 1);
+      renderList();
+    }
+
+    // Save to backend
+    async function saveNumbers() {
+      // Read latest values from inputs
+      numbers = numbers.map((_, i) => {
+        const input = document.getElementById(`num-${i}`);
+        return input ? Number(input.value) : numbers[i];
+      });
+
+      showStatus("Saving...", "info");
+      try {
+        const res = await fetch("/api/numbers", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ values: numbers }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          numbers = data.values;
+          renderList();
+          showStatus("✓ Saved successfully!", "success");
+          setTimeout(() => hideStatus(), 3000);
+        } else {
+          showStatus("Failed to save.", "error");
+        }
+      } catch (err) {
+        showStatus("Network error — could not save.", "error");
+      }
+    }
+
+    // Listen for real-time updates pushed by the server
+    const evtSource = new EventSource("/api/stream");
+    evtSource.onmessage = (e) => {
+      const data = JSON.parse(e.data);
+      numbers = data.values;
+      renderList();
+      showStatus("🤖 Agent updated the numbers!", "success");
+      setTimeout(() => hideStatus(), 3000);
+    };
+
+    function showStatus(msg, type) {
+      const el = document.getElementById("status");
+      el.textContent = msg;
+      el.className = `status ${type}`;
+    }
+
+    function hideStatus() {
+      document.getElementById("status").className = "status";
+    }
+
+    // Start by loading the numbers
+    loadNumbers();
+  </script>
+</body>
+</html>
